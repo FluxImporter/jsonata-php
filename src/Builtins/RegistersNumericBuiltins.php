@@ -1,9 +1,10 @@
 <?php
 
-namespace JsonataPhp\Builtins;
+namespace FluxImporter\Vendor\Jsonata\Builtins;
 
-use JsonataPhp\EvaluationException;
-use JsonataPhp\Evaluator;
+use FluxImporter\Vendor\Jsonata\EvaluationException;
+use FluxImporter\Vendor\Jsonata\Evaluator;
+use FluxImporter\Vendor\Jsonata\JsNumber;
 
 trait RegistersNumericBuiltins
 {
@@ -22,19 +23,20 @@ trait RegistersNumericBuiltins
             }, '<a<n>:n>'),
             $this->builtin('number', fn (array $arguments): int|float => $this->toNumber($arguments[0] ?? null), '<(nsb)-:n>'),
             $this->builtin('abs', fn (array $arguments): int|float => abs($this->toNumber($arguments[0] ?? null)), '<n-:n>'),
-            $this->builtin('floor', fn (array $arguments): int => (int) floor($this->toNumber($arguments[0] ?? null)), '<n-:n>'),
-            $this->builtin('ceil', fn (array $arguments): int => (int) ceil($this->toNumber($arguments[0] ?? null)), '<n-:n>'),
+            $this->builtin('floor', fn (array $arguments): int|float => $this->integral(floor($this->toNumber($arguments[0] ?? null))), '<n-:n>'),
+            $this->builtin('ceil', fn (array $arguments): int|float => $this->integral(ceil($this->toNumber($arguments[0] ?? null))), '<n-:n>'),
             $this->builtin('round', function (array $arguments): float {
                 $precision = (int) ($arguments[1] ?? 0);
 
                 return round($this->toNumber($arguments[0] ?? null), $precision, PHP_ROUND_HALF_EVEN);
             }, '<n-n?:n>'),
-            $this->builtin('min', fn (array $arguments): int|float|null => $this->minOrMax($evaluator->toSequence($arguments[0] ?? null), 'min'), '<a<n>:n>'),
-            $this->builtin('max', fn (array $arguments): int|float|null => $this->minOrMax($evaluator->toSequence($arguments[0] ?? null), 'max'), '<a<n>:n>'),
-            $this->builtin('average', function (array $arguments) use ($evaluator): int|float|null {
+            // An empty array has no minimum, maximum or average: no result, as in jsonata-js.
+            $this->builtin('min', fn (array $arguments): mixed => $this->minOrMax($evaluator->toSequence($arguments[0] ?? null), 'min') ?? $evaluator->missingValuePublic(), '<a<n>:n>'),
+            $this->builtin('max', fn (array $arguments): mixed => $this->minOrMax($evaluator->toSequence($arguments[0] ?? null), 'max') ?? $evaluator->missingValuePublic(), '<a<n>:n>'),
+            $this->builtin('average', function (array $arguments) use ($evaluator): mixed {
                 $values = $this->numericSequence($evaluator->toSequence($arguments[0] ?? null));
 
-                return $values === [] ? null : array_sum($values) / count($values);
+                return $values === [] ? $evaluator->missingValuePublic() : array_sum($values) / count($values);
             }, '<a<n>:n>'),
             $this->builtin('sqrt', function (array $arguments): float {
                 $value = $this->toNumber($arguments[0] ?? null);
@@ -89,5 +91,13 @@ trait RegistersNumericBuiltins
                 return $sign.strtolower(base_convert((string) abs($value), 10, $radix));
             }, '<n-n?:s>'),
         ];
+    }
+
+    /**
+     * A whole number as an integer while a double holds it exactly, else the double.
+     */
+    private function integral(float $value): int|float
+    {
+        return abs($value) <= JsNumber::MAX_SAFE_INTEGER ? (int) $value : $value;
     }
 }

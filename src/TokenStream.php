@@ -1,6 +1,6 @@
 <?php
 
-namespace JsonataPhp;
+namespace FluxImporter\Vendor\Jsonata;
 
 class TokenStream
 {
@@ -132,6 +132,15 @@ class TokenStream
 
         if (in_array($token['type'], $types, true)) {
             return $this->advance();
+        }
+
+        if ($token['type'] === 'eof') {
+            throw new EvaluationException(
+                'Error S0207: Unexpected end of expression',
+                'S0207',
+                (int) $token['position'],
+                ['position' => (int) $token['position']]
+            );
         }
 
         throw $this->syntaxError(

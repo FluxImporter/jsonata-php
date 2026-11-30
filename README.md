@@ -1,4 +1,30 @@
-# jsonata-php
+# jsonata-php (Flux Importer fork)
+
+This is a fork of [jhumanj/jsonata-php](https://github.com/JhumanJ/jsonata-php) by Julien Nahum, maintained for
+[Flux Importer](https://www.fluximporter.com). It is MIT-licensed like the original; see `LICENSE`.
+
+What the fork changes:
+
+- The namespace is `FluxImporter\Vendor\Jsonata` (upstream: `JsonataPhp`), so a WordPress plugin that bundles it can't
+  clash with another plugin that bundles upstream.
+- It requires PHP `>=8.1` (upstream: `^8.2`). CI runs the upstream fixture suite on PHP 8.1 and 8.3.
+- The numeric and object fixes and evaluator hooks listed in `CHANGELOG.md`, which bring it closer to `jsonata` 2.2.2
+  on the cases Flux Importer's templates use.
+
+Install it from this repository (it isn't on Packagist):
+
+```json
+{
+    "repositories": [{ "type": "vcs", "url": "https://github.com/FluxImporter/jsonata-php" }],
+    "require": { "fluximporter/jsonata-php": "^0.1" }
+}
+```
+
+The rest of this README is upstream's.
+
+---
+
+## jsonata-php
 
 `jsonata-php` is a standalone PHP implementation of [JSONata](https://jsonata.org/), aligned against the official [jsonata-js/jsonata](https://github.com/jsonata-js/jsonata) test-suite.
 
@@ -69,7 +95,7 @@ The expected result is zero skipped upstream fixture cases.
 ## Installation
 
 ```bash
-composer require jhumanj/jsonata-php
+composer require fluximporter/jsonata-php
 ```
 
 ## Usage
@@ -77,7 +103,7 @@ composer require jhumanj/jsonata-php
 ```php
 <?php
 
-use JsonataPhp\ExpressionService;
+use FluxImporter\Vendor\Jsonata\ExpressionService;
 
 $jsonata = new ExpressionService();
 

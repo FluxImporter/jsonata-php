@@ -1,8 +1,8 @@
 <?php
 
-namespace JsonataPhp;
+namespace FluxImporter\Vendor\Jsonata;
 
-use JsonataPhp\Builtins\Signature;
+use FluxImporter\Vendor\Jsonata\Builtins\Signature;
 
 class Parser
 {
@@ -152,25 +152,6 @@ class Parser
     /**
      * @return array<string, mixed>
      */
-    private function parseRange(TokenStream $stream): array
-    {
-        $expression = $this->parseAdditive($stream);
-
-        while ($stream->match('operator', '..')) {
-            $expression = [
-                'type' => 'binary',
-                'operator' => '..',
-                'left' => $expression,
-                'right' => $this->parseAdditive($stream),
-            ];
-        }
-
-        return $expression;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
     private function parseConcatenation(TokenStream $stream): array
     {
         $expression = $this->parseComparison($stream);
@@ -257,7 +238,7 @@ class Parser
      */
     private function parseComparison(TokenStream $stream): array
     {
-        $expression = $this->parseRange($stream);
+        $expression = $this->parseAdditive($stream);
 
         while (true) {
             $operator = null;
@@ -277,7 +258,7 @@ class Parser
                 'type' => 'binary',
                 'operator' => $operator,
                 'left' => $expression,
-                'right' => $this->parseRange($stream),
+                'right' => $this->parseAdditive($stream),
             ];
         }
 
@@ -760,7 +741,20 @@ class Parser
 
         if (! $stream->check(']')) {
             do {
-                $items[] = $this->parseExpression($stream);
+                $item = $this->parseExpression($stream);
+
+                // As in jsonata-js, `..` is only an item of an array constructor: `a..b` and
+                // `items[0..1]` are syntax errors.
+                if ($stream->match('operator', '..')) {
+                    $item = [
+                        'type' => 'binary',
+                        'operator' => '..',
+                        'left' => $item,
+                        'right' => $this->parseExpression($stream),
+                    ];
+                }
+
+                $items[] = $item;
             } while ($stream->match(','));
         }
 

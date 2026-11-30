@@ -1,9 +1,9 @@
 <?php
 
-namespace JsonataPhp\Builtins;
+namespace FluxImporter\Vendor\Jsonata\Builtins;
 
 use Closure;
-use JsonataPhp\Evaluator;
+use FluxImporter\Vendor\Jsonata\Evaluator;
 
 class BuiltinDefinition
 {
@@ -37,6 +37,11 @@ class BuiltinDefinition
             $validatedArguments
         );
         $context = $evaluator->normalizeValuePublic($context);
+        $hooks = $evaluator->hooks();
+
+        if ($hooks !== null) {
+            $validatedArguments = $hooks->callBuiltin($this->name, $validatedArguments, $context);
+        }
 
         return ($this->implementation)($validatedArguments, $context);
     }

@@ -1,11 +1,11 @@
 <?php
 
-namespace JsonataPhp\Builtins;
+namespace FluxImporter\Vendor\Jsonata\Builtins;
 
 use Closure;
-use JsonataPhp\EvaluationException;
-use JsonataPhp\Evaluator;
-use JsonataPhp\RegexPattern;
+use FluxImporter\Vendor\Jsonata\EvaluationException;
+use FluxImporter\Vendor\Jsonata\Evaluator;
+use FluxImporter\Vendor\Jsonata\RegexPattern;
 
 class Signature
 {
@@ -195,7 +195,8 @@ class Signature
                     continue;
                 }
 
-                $validatedArguments[] = $argument;
+                // Each symbol a `+` matched is its own argument.
+                $validatedArguments[] = $arguments[$argumentIndex] ?? null;
                 $argumentIndex++;
             }
         }

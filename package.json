@@ -2,6 +2,6 @@
   "name": "jsonata-php",
   "private": true,
   "devDependencies": {
-    "jsonata": "^2.1.0"
+    "jsonata": "2.2.2"
   }
 }

@@ -1,20 +1,20 @@
 <?php
 
-namespace JsonataPhp;
+namespace FluxImporter\Vendor\Jsonata;
 
 use Closure;
-use JsonataPhp\Builtins\BuiltinDefinition;
-use JsonataPhp\Builtins\BuiltinSupport;
-use JsonataPhp\Builtins\RegistersCollectionBuiltins;
-use JsonataPhp\Builtins\RegistersDatetimeBuiltins;
-use JsonataPhp\Builtins\RegistersEncodingBuiltins;
-use JsonataPhp\Builtins\RegistersMetaBuiltins;
-use JsonataPhp\Builtins\RegistersNumericBuiltins;
-use JsonataPhp\Builtins\RegistersObjectBuiltins;
-use JsonataPhp\Builtins\RegistersStringBuiltins;
-use JsonataPhp\Formatters\DateTimeFormatter;
-use JsonataPhp\Formatters\IntegerFormatter;
-use JsonataPhp\Formatters\NumberFormatter;
+use FluxImporter\Vendor\Jsonata\Builtins\BuiltinDefinition;
+use FluxImporter\Vendor\Jsonata\Builtins\BuiltinSupport;
+use FluxImporter\Vendor\Jsonata\Builtins\RegistersCollectionBuiltins;
+use FluxImporter\Vendor\Jsonata\Builtins\RegistersDatetimeBuiltins;
+use FluxImporter\Vendor\Jsonata\Builtins\RegistersEncodingBuiltins;
+use FluxImporter\Vendor\Jsonata\Builtins\RegistersMetaBuiltins;
+use FluxImporter\Vendor\Jsonata\Builtins\RegistersNumericBuiltins;
+use FluxImporter\Vendor\Jsonata\Builtins\RegistersObjectBuiltins;
+use FluxImporter\Vendor\Jsonata\Builtins\RegistersStringBuiltins;
+use FluxImporter\Vendor\Jsonata\Formatters\DateTimeFormatter;
+use FluxImporter\Vendor\Jsonata\Formatters\IntegerFormatter;
+use FluxImporter\Vendor\Jsonata\Formatters\NumberFormatter;
 use ReflectionFunction;
 
 class Functions
@@ -244,7 +244,8 @@ class Functions
                 return intval(substr($value, 2), 8);
             }
 
-            if (preg_match('/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/', $value) !== 1) {
+            // jsonata-js's pattern: JSON-style digits, so not '.5', '5.' or '+5'.
+            if (preg_match('/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/', $value) !== 1) {
                 throw new EvaluationException(
                     sprintf('Error D3030: Unable to cast value to a number: "%s"', $value),
                     'D3030'
@@ -253,7 +254,7 @@ class Functions
 
             $number = str_contains($value, '.') || stripos($value, 'e') !== false
                 ? (float) $value
-                : (int) $value;
+                : JsNumber::parseInteger($value);
 
             if (is_float($number) && (is_infinite($number) || is_nan($number))) {
                 throw new EvaluationException(
@@ -283,7 +284,7 @@ class Functions
         return $regex->toPcre();
     }
 
-    protected function toMillis(string $value, ?string $picture = null): ?int
+    protected function toMillis(string $value, ?string $picture = null): int|float|null
     {
         $formatter = new DateTimeFormatter($this->integerFormatter);
 

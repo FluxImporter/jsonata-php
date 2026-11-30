@@ -1,6 +1,6 @@
 <?php
 
-use JsonataPhp\Lexer;
+use FluxImporter\Vendor\Jsonata\Lexer;
 
 describe('Lexer', function () {
     it('tokenizes a filtered map expression with functions and variables', function () {

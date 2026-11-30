@@ -1,8 +1,8 @@
 <?php
 
-use JsonataPhp\Builtins\Signature;
-use JsonataPhp\EvaluationException;
-use JsonataPhp\Evaluator;
+use FluxImporter\Vendor\Jsonata\Builtins\Signature;
+use FluxImporter\Vendor\Jsonata\EvaluationException;
+use FluxImporter\Vendor\Jsonata\Evaluator;
 
 describe('Signature', function () {
     beforeEach(function () {

@@ -1,7 +1,7 @@
 <?php
 
-use JsonataPhp\EvaluationException;
-use JsonataPhp\ExpressionService;
+use FluxImporter\Vendor\Jsonata\EvaluationException;
+use FluxImporter\Vendor\Jsonata\ExpressionService;
 
 require __DIR__.'/../vendor/autoload.php';
 require __DIR__.'/../tests/Pest.php';

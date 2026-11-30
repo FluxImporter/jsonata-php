@@ -1,7 +1,7 @@
 <?php
 
-use JsonataPhp\Lexer;
-use JsonataPhp\Parser;
+use FluxImporter\Vendor\Jsonata\Lexer;
+use FluxImporter\Vendor\Jsonata\Parser;
 
 describe('Parser', function () {
     it('parses object literals with nested property access', function () {
@@ -38,18 +38,20 @@ describe('Parser', function () {
         $parser = (jsonata_test_resolve(Parser::class));
 
         $ast = $parser->parse(
-            $lexer->tokenize('[1 + 2 * 3, input.index >= 2, input.index in 1..3]')
+            $lexer->tokenize('[1 + 2 * 3, input.index >= 2, input.index in [1..3], 1..input.index]')
         );
 
         expect($ast['type'])->toBe('array');
-        expect($ast['items'])->toHaveCount(3);
+        expect($ast['items'])->toHaveCount(4);
         expect($ast['items'][0]['type'])->toBe('binary');
         expect($ast['items'][0]['operator'])->toBe('+');
         expect($ast['items'][0]['right']['type'])->toBe('binary');
         expect($ast['items'][0]['right']['operator'])->toBe('*');
         expect($ast['items'][1]['operator'])->toBe('>=');
         expect($ast['items'][2]['operator'])->toBe('in');
-        expect($ast['items'][2]['right']['operator'])->toBe('..');
+        expect($ast['items'][2]['right']['items'][0]['operator'])->toBe('..');
+        // As in jsonata-js, a range is an item of an array constructor, lowest in precedence.
+        expect($ast['items'][3]['operator'])->toBe('..');
     });
 
     it('parses fallback operators with low precedence', function () {

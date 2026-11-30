@@ -1,7 +1,7 @@
 <?php
 
-use JsonataPhp\EvaluationException;
-use JsonataPhp\ExpressionService;
+use FluxImporter\Vendor\Jsonata\EvaluationException;
+use FluxImporter\Vendor\Jsonata\ExpressionService;
 
 function jsonata_upstream_theme_cases(string $theme): array
 {
@@ -403,29 +403,6 @@ function jsonata_upstream_enabled_case_ids(): array
     }
 
     return $caseIds;
-}
-
-function jsonata_upstream_all_cases(): array
-{
-    return array_map(
-        fn (array $case): array => [$case],
-        jsonata_test_upstream_cases()
-    );
-}
-
-function jsonata_upstream_input(array $case): mixed
-{
-    if (array_key_exists('data', $case)) {
-        return $case['data'];
-    }
-
-    $dataset = $case['dataset'] ?? null;
-
-    if ($dataset === null) {
-        return null;
-    }
-
-    return jsonata_test_upstream_datasets()[$dataset] ?? null;
 }
 
 function jsonata_upstream_normalize(mixed $value, bool $unordered = false): mixed

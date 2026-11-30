@@ -1,10 +1,10 @@
 <?php
 
-namespace JsonataPhp\Builtins;
+namespace FluxImporter\Vendor\Jsonata\Builtins;
 
 use Closure;
-use JsonataPhp\EvaluationException;
-use JsonataPhp\Evaluator;
+use FluxImporter\Vendor\Jsonata\EvaluationException;
+use FluxImporter\Vendor\Jsonata\Evaluator;
 
 trait RegistersCollectionBuiltins
 {
@@ -210,7 +210,8 @@ trait RegistersCollectionBuiltins
                 $callback = $arguments[1] ?? null;
 
                 if ($items === []) {
-                    return $arguments[2] ?? null;
+                    // No items and no initial value is no result, as in jsonata-js.
+                    return array_key_exists(2, $arguments) ? $arguments[2] : $evaluator->missingValuePublic();
                 }
 
                 if ($callback instanceof Closure && $this->support->functionArity($callback) < 2) {

@@ -1,9 +1,9 @@
 <?php
 
-namespace JsonataPhp\Builtins;
+namespace FluxImporter\Vendor\Jsonata\Builtins;
 
-use JsonataPhp\EvaluationException;
-use JsonataPhp\Evaluator;
+use FluxImporter\Vendor\Jsonata\EvaluationException;
+use FluxImporter\Vendor\Jsonata\Evaluator;
 
 trait RegistersMetaBuiltins
 {
@@ -16,10 +16,10 @@ trait RegistersMetaBuiltins
             $this->builtin('exists', fn (array $arguments): bool => array_key_exists(0, $arguments) && ! $this->support->isMissingLike($arguments[0], $evaluator), '<x:b>'),
             $this->builtin('boolean', fn (array $arguments): bool => $evaluator->isTruthyPublic($arguments[0] ?? null), '<x-:b>'),
             $this->builtin('not', fn (array $arguments): bool => ! $evaluator->isTruthyPublic($arguments[0] ?? null), '<x-:b>'),
-            $this->builtin('type', function (array $arguments) use ($evaluator): ?string {
+            $this->builtin('type', function (array $arguments) use ($evaluator): mixed {
                 $type = $this->jsonTypeSymbol($arguments[0] ?? null, $evaluator);
 
-                return $type === 'missing' ? null : $type;
+                return $type === 'missing' ? $evaluator->missingValuePublic() : $type;
             }, '<x:s>'),
             $this->builtin('error', function (array $arguments) use ($evaluator): never {
                 throw new EvaluationException(
