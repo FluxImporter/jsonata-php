@@ -3,6 +3,20 @@
 This fork of [jhumanj/jsonata-php](https://github.com/JhumanJ/jsonata-php) follows upstream v0.0.9. Each change is
 checked against `jsonata` 2.2.2, which the upstream fixture suite now runs against (it ran against 2.1.0).
 
+## 0.2.1
+
+- **Tail calls run in a loop (jsonata-js's trampoline).** A lambda returns a call in its tail position as a `TailCall`
+  instead of making it, and the call that applied the lambda makes it in a loop. A tail-recursive loop now takes the
+  same PHP stack and memory however long it runs (about 2 MB under hooks that stop it after 100,000 nodes, where 0.2.0
+  took up to about 480 MB and ran out of memory at 256M), and only the hooks or the time limit end it. Without hooks,
+  the 10,000 tail-call cap still applies.
+- **`EvaluationHooks::leave`** sees a `TailCall` as the result of a call in tail position, and of a conditional or block
+  that ends in one (jsonata-js's tail-call thunk). It never reaches an evaluation's result.
+- **Depth as jsonata-js counts it.** Nodes in tail position count toward the depth limit again (blocks nested in a
+  lambda's tail position stop with D1011 where jsonata-js stops), and a block of several expressions, `(a; b)`, is one
+  node, for the depth and for the hooks, as in jsonata-js.
+- **`$formatBase`** rounds its value and radix half to even, as `$round` does (`$formatBase(255, 16.9)` is `"f0"`).
+
 ## 0.2.0
 
 Breaking: built-ins give different results for missing arguments, and `EvaluationHooks::callBuiltin` sees them

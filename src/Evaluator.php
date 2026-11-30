@@ -207,14 +207,14 @@ class Evaluator
      *
      * @param  array<string, mixed>  $ast
      */
-    private function evaluateWithHooks(array $ast, mixed $context, Closure $evaluate, bool $deepens = true): mixed
+    private function evaluateWithHooks(array $ast, mixed $context, Closure $evaluate): mixed
     {
         if ($this->options === null) {
             return $evaluate();
         }
 
         $depth = $this->depth;
-        $this->depth += $deepens ? 1 : 0;
+        $this->depth++;
 
         try {
             $this->guardrails();
@@ -321,15 +321,15 @@ class Evaluator
             return $this->evaluateTailNode($ast, $context, $environment, $rootContext);
         }
 
-        // A node in tail position counts like any other for the hooks and the time limit, but
-        // not for the depth: a tail call doesn't deepen the stack.
+        // A node in tail position counts like any other, depth included (as in jsonata-js): a tail
+        // call returns a TailCall instead of calling, so the frames it was found in are left before
+        // the call is made and the depth of a tail-recursive loop stays the same.
         return $this->evaluateWithHooks(
             $ast,
             $context,
             function () use ($ast, $context, &$environment, $rootContext): mixed {
                 return $this->evaluateTailNode($ast, $context, $environment, $rootContext);
-            },
-            false
+            }
         );
     }
 
@@ -340,7 +340,7 @@ class Evaluator
     private function evaluateTailNode(array $ast, mixed $context, array &$environment, mixed $rootContext): mixed
     {
         return match ($ast['type']) {
-            'call' => $this->evaluateCall($ast, $context, $environment, $rootContext, true),
+            'call' => new TailCall(...$this->evaluateCallee($ast, $context, $environment, $rootContext), context: $context),
             'conditional' => $this->evaluateTailConditional($ast, $context, $environment, $rootContext),
             'grouping' => $this->evaluateTailGrouping($ast, $context, $environment, $rootContext),
             'sequence' => $this->evaluateTailSequence($ast, $context, $environment, $rootContext),
@@ -403,6 +403,12 @@ class Evaluator
     {
         $localEnvironment = $environment;
 
+        // `(a; b)` is one block node in jsonata-js: its sequence is not a node of its own, for
+        // the depth limit or the hooks.
+        if ($ast['expression']['type'] === 'sequence') {
+            return $this->evaluateSequence($ast['expression'], $context, $localEnvironment, $rootContext);
+        }
+
         return $this->evaluateAst($ast['expression'], $context, $localEnvironment, $rootContext);
     }
 
@@ -413,6 +419,10 @@ class Evaluator
     private function evaluateTailGrouping(array $ast, mixed $context, array &$environment, mixed $rootContext): mixed
     {
         $localEnvironment = $environment;
+
+        if ($ast['expression']['type'] === 'sequence') {
+            return $this->evaluateTailSequence($ast['expression'], $context, $localEnvironment, $rootContext);
+        }
 
         return $this->evaluateTailAst($ast['expression'], $context, $localEnvironment, $rootContext);
     }
@@ -1855,7 +1865,16 @@ class Evaluator
                     }
                 }
 
-                return $this->evaluateTailAst($ast['body'], $effectiveContext, $localEnvironment, $rootContext);
+                $result = $this->evaluateTailAst($ast['body'], $effectiveContext, $localEnvironment, $rootContext);
+
+                // The trampoline: a call in tail position comes back as a TailCall, made here
+                // rather than inside the lambda, so a tail-recursive loop doesn't nest PHP calls.
+                // A lambda applied by this loop hands its own tail call back to it.
+                while (! $tailPosition && $result instanceof TailCall) {
+                    $result = ($result->callee)($result->arguments, $result->context, true);
+                }
+
+                return $result;
             } finally {
                 if (! $tailPosition) {
                     $this->userCallDepth--;
@@ -1961,7 +1980,21 @@ class Evaluator
      * @param  array<string, mixed>  $ast
      * @param  array<string, mixed>  $environment
      */
-    private function evaluateCall(array $ast, mixed $context, array &$environment, mixed $rootContext, bool $tailPosition = false): mixed
+    private function evaluateCall(array $ast, mixed $context, array &$environment, mixed $rootContext): mixed
+    {
+        ['callee' => $callee, 'arguments' => $arguments] = $this->evaluateCallee($ast, $context, $environment, $rootContext);
+
+        return $callee($arguments, $context);
+    }
+
+    /**
+     * A call's function and its evaluated arguments.
+     *
+     * @param  array<string, mixed>  $ast
+     * @param  array<string, mixed>  $environment
+     * @return array{callee: Closure, arguments: array<int, mixed>}
+     */
+    private function evaluateCallee(array $ast, mixed $context, array &$environment, mixed $rootContext): array
     {
         try {
             $callee = $this->evaluateAst($ast['callee'], $context, $environment, $rootContext);
@@ -1985,7 +2018,7 @@ class Evaluator
             );
         }
 
-        return $callee($arguments, $context, $tailPosition);
+        return ['callee' => $callee, 'arguments' => $arguments];
     }
 
     /**

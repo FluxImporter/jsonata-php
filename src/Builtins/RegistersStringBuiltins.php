@@ -151,7 +151,9 @@ trait RegistersStringBuiltins
                 return $limit === null ? $parts : array_slice($parts, 0, $limit);
             }, '<s-(sf)n?:a<s>>'),
             $this->builtin('replace', function (array $arguments) use ($evaluator): mixed {
-                // A missing pattern or replacement gives no result (jsonata-js inserts "undefined").
+                // A missing pattern or replacement gives no result (jsonata-js 2.2.2 throws a TypeError, reading
+                // 'apply', for a missing pattern, and inserts "undefined" for a missing replacement where the
+                // pattern matches).
                 if (($arguments[1] ?? null) === null || ($arguments[2] ?? null) === null) {
                     return $evaluator->missingValuePublic();
                 }
