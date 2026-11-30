@@ -12,11 +12,12 @@ trait RegistersDatetimeBuiltins
     protected function datetimeBuiltinDefinitions(Evaluator $evaluator, mixed $rootContext): array
     {
         return [
-            $this->builtin('toMillis', function (array $arguments) use ($evaluator): ?int {
+            $this->builtin('toMillis', function (array $arguments) use ($evaluator): int|float|null {
                 $value = $evaluator->stringifyPublic($arguments[0] ?? '');
                 $picture = array_key_exists(1, $arguments) ? (string) $arguments[1] : null;
 
-                return $value === '' ? null : $this->toMillis($value, $picture);
+                // Without a picture an empty string is not ISO 8601: jsonata-js fails it with D3110.
+                return $value === '' && $picture !== null ? null : $this->toMillis($value, $picture);
             }, '<s-s?:n>'),
             $this->builtin('fromMillis', function (array $arguments) use ($evaluator): mixed {
                 if (! array_key_exists(0, $arguments) || $arguments[0] === null || $evaluator->isMissing($arguments[0])) {

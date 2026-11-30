@@ -22,7 +22,8 @@ trait RegistersObjectBuiltins
 
                 return $this->lookupValue($input, (string) $key, $evaluator);
             }, '<x-s:x>'),
-            $this->builtin('keys', fn (array $arguments): mixed => $this->keysOf($arguments[0] ?? null), '<x-:a<s>>'),
+            // No keys is no result, as in jsonata-js.
+            $this->builtin('keys', fn (array $arguments): mixed => $this->keysOf($arguments[0] ?? null) ?? $evaluator->missingValuePublic(), '<x-:a<s>>'),
             $this->builtin('merge', fn (array $arguments): array => $this->mergeObjects($evaluator->toSequence($arguments[0] ?? null)), '<a<o>:o>'),
             $this->builtin('spread', function (array $arguments): mixed {
                 $input = $arguments[0] ?? null;

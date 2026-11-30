@@ -18,6 +18,12 @@ class Evaluator
 
     private int $tailCallCount = 0;
 
+    private ?EvaluationOptions $options = null;
+
+    private int $depth = 0;
+
+    private int $startedAt = 0;
+
     public function __construct(
         private readonly Functions $functions,
     ) {
@@ -37,25 +43,63 @@ class Evaluator
      * @param  array<string, mixed>  $ast
      * @param  array<string, mixed>  $bindings
      */
-    public function evaluateWithContext(array $ast, mixed $context, mixed $rootContext, array $bindings = []): mixed
-    {
+    public function evaluateWithContext(
+        array $ast,
+        mixed $context,
+        mixed $rootContext,
+        array $bindings = [],
+        ?EvaluationOptions $options = null,
+        mixed $undefined = null,
+    ): mixed {
         $previousUserCallDepth = $this->userCallDepth;
         $previousTailCallCount = $this->tailCallCount;
+        $previousOptions = $this->options;
+        $previousDepth = $this->depth;
+        $previousStartedAt = $this->startedAt;
         $this->userCallDepth = 0;
         $this->tailCallCount = 0;
-
-        $environment = [
-            ...$this->functions->defaultEnvironment($this, $rootContext),
-            ...$this->normalizeBindings($bindings),
-        ];
+        $this->options = $options;
+        $this->depth = 0;
+        $this->startedAt = hrtime(true);
 
         try {
+            $environment = [
+                ...$this->functions->defaultEnvironment($this, $rootContext),
+                ...$this->normalizeBindings($bindings),
+            ];
+
             $result = $this->evaluateAst($ast, $context, $environment, $rootContext);
 
-            return $this->isMissing($result) ? null : $this->unwrapTuples($result);
+            return $this->isMissing($result) ? $undefined : $this->unwrapTuples($result);
         } finally {
             $this->userCallDepth = $previousUserCallDepth;
             $this->tailCallCount = $previousTailCallCount;
+            $this->options = $previousOptions;
+            $this->depth = $previousDepth;
+            $this->startedAt = $previousStartedAt;
+        }
+    }
+
+    /**
+     * The hooks of the evaluation in progress, if it has any.
+     */
+    public function hooks(): ?EvaluationHooks
+    {
+        return $this->options?->hooks;
+    }
+
+    /**
+     * Fails with D2015 when a sequence of $size items would pass the evaluation's sequence limit.
+     */
+    public function assertSequenceSize(int $size): void
+    {
+        $limit = $this->options?->sequence ?? 0;
+
+        if ($limit > 0 && $size > $limit) {
+            throw new EvaluationException(
+                sprintf('Error D2015: The maximum sequence length of %d was exceeded.', $limit),
+                'D2015'
+            );
         }
     }
 
@@ -142,6 +186,85 @@ class Evaluator
      */
     private function evaluateAst(array $ast, mixed $context, array &$environment, mixed $rootContext): mixed
     {
+        if ($this->options === null) {
+            return $this->evaluateNode($ast, $context, $environment, $rootContext);
+        }
+
+        return $this->evaluateWithHooks(
+            $ast,
+            $context,
+            // By reference: an assignment in the node binds in the caller's environment.
+            function () use ($ast, $context, &$environment, $rootContext): mixed {
+                return $this->evaluateNode($ast, $context, $environment, $rootContext);
+            }
+        );
+    }
+
+    /**
+     * Runs $evaluate as the evaluation of $ast, inside the limits and hooks of the evaluation's
+     * options: a node that is evaluated without evaluateAst (a function call in a path step)
+     * still counts.
+     *
+     * @param  array<string, mixed>  $ast
+     */
+    private function evaluateWithHooks(array $ast, mixed $context, Closure $evaluate): mixed
+    {
+        if ($this->options === null) {
+            return $evaluate();
+        }
+
+        $this->depth++;
+
+        try {
+            $this->guardrails();
+            $hooks = $this->options->hooks;
+            $hooks?->enter($ast, $context);
+            $result = $evaluate();
+            $hooks?->leave($ast, $context, $result);
+
+            // A sequence the node built (reading a value that is already there builds nothing).
+            if (is_array($result) && ! in_array($ast['type'], ['identifier', 'variable', 'literal'], true)) {
+                $this->assertSequenceSize(count($result));
+            }
+
+            return $result;
+        } finally {
+            $this->depth--;
+        }
+    }
+
+    /**
+     * jsonata-js's guardrails: the depth (D1011) and time (D1012) limits, checked on entering a node.
+     */
+    private function guardrails(): void
+    {
+        $options = $this->options;
+
+        if ($options === null) {
+            return;
+        }
+
+        if ($options->stack > 0 && $this->depth > $options->stack) {
+            throw new EvaluationException(
+                'Error D1011: Stack overflow. Check for non-terminating recursive function.  Consider rewriting as tail-recursive.',
+                'D1011'
+            );
+        }
+
+        if ($options->timeoutMs > 0 && hrtime(true) - $this->startedAt > $options->timeoutMs * 1_000_000) {
+            throw new EvaluationException(
+                sprintf('Error D1012: Evaluation timeout after %d milliseconds. Check for infinite loop', $options->timeoutMs),
+                'D1012'
+            );
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $ast
+     * @param  array<string, mixed>  $environment
+     */
+    private function evaluateNode(array $ast, mixed $context, array &$environment, mixed $rootContext): mixed
+    {
         return match ($ast['type']) {
             'literal' => $this->normalizeLiteral($ast['value']),
             'identifier' => $this->resolveIdentifier((string) $ast['name'], $context),
@@ -170,7 +293,7 @@ class Evaluator
             'filter' => $this->filterSequence($ast, $context, $environment, $rootContext),
             'sort' => $this->evaluateSort($ast, $context, $environment, $rootContext),
             'object_map' => $this->evaluateObjectMap($ast, $context, $environment, $rootContext),
-            'group' => $this->evaluateGroup($ast, $context, $environment, $rootContext),
+            'group' => $this->objectOrEmpty($this->evaluateGroup($ast, $context, $environment, $rootContext)),
             'array' => $this->evaluateArrayLiteral($ast, $context, $environment, $rootContext),
             'object' => $this->evaluateObjectLiteral($ast, $context, $environment, $rootContext),
             'function' => $this->createClosure($ast, $context, $environment, $rootContext),
@@ -933,7 +1056,13 @@ class Evaluator
 
         foreach ($this->pathInputSequence($target) as $item) {
             $value = match ($ast['step']['type'] ?? null) {
-                'call' => $this->evaluatePathStepCall($ast['step'], $item, $environment, $rootContext),
+                'call' => $this->evaluateWithHooks(
+                    $ast['step'],
+                    $item,
+                    function () use ($ast, $item, &$environment, $rootContext): mixed {
+                        return $this->evaluatePathStepCall($ast['step'], $item, $environment, $rootContext);
+                    }
+                ),
                 'partial' => $this->evaluateChain($ast['step'], $item, $item, $environment, $rootContext),
                 default => $this->evaluateAst($ast['step'], $item, $environment, $rootContext),
             };
@@ -965,7 +1094,7 @@ class Evaluator
         }
 
         if (($ast['step']['type'] ?? null) === 'group') {
-            return $this->mergePathStepGroups($results);
+            return $this->objectOrEmpty($this->mergePathStepGroups($results));
         }
 
         return $this->hasArrayConstructorRoot($ast['target']) || ($ast['step']['type'] ?? null) === 'array_constructor'
@@ -1083,11 +1212,9 @@ class Evaluator
             );
         }
 
-        if (count($arguments) < $this->functions->functionArity($callee)) {
-            array_unshift($arguments, $this->normalizePreservingMissingPublic($this->tupleValue($context)));
-        }
-
-        return $callee($arguments, $context);
+        // As in jsonata-js, the context fills a missing argument only where a built-in's signature
+        // takes it (`-`), which signature validation does; a lambda's missing parameters stay missing.
+        return $callee($arguments, $this->normalizePreservingMissingPublic($this->tupleValue($context)));
     }
 
     /**
@@ -1396,7 +1523,8 @@ class Evaluator
             }
         }
 
-        return $object;
+        // Every value was missing: still an object, not an empty array.
+        return $object === [] ? new stdClass : $object;
     }
 
     /**
@@ -2719,6 +2847,10 @@ class Evaluator
             return true;
         }
 
+        if ($left instanceof stdClass && $right instanceof stdClass) {
+            return get_object_vars($left) === [] && get_object_vars($right) === [];
+        }
+
         return $left === $right;
     }
 
@@ -2737,43 +2869,36 @@ class Evaluator
         return false;
     }
 
-    private function compareNumbers(mixed $left, mixed $right, string $operator): bool
+    private function compareNumbers(mixed $left, mixed $right, string $operator): mixed
     {
         $left = $this->normalizePreservingMissingPublic($left);
         $right = $this->normalizePreservingMissingPublic($right);
 
-        if ($this->isMissing($left)) {
-            return false;
-        }
-
+        // As jsonata-js: both sides must be comparable (a missing side is), then a missing side
+        // gives no result, then the types must agree.
         $leftIsNumber = is_int($left) || is_float($left);
         $leftIsString = is_string($left);
+        $rightIsNumber = is_int($right) || is_float($right);
+        $rightIsString = is_string($right);
 
-        if (! $leftIsNumber && ! $leftIsString) {
+        if (
+            (! $leftIsNumber && ! $leftIsString && ! $this->isMissing($left))
+            || (! $rightIsNumber && ! $rightIsString && ! $this->isMissing($right))
+        ) {
             throw new EvaluationException(
                 sprintf('Error T2010: The expressions either side of operator "%s" must evaluate to numeric or string values.', $operator),
                 'T2010'
             );
         }
 
-        if ($this->isMissing($right)) {
-            return false;
+        if ($this->isMissing($left) || $this->isMissing($right)) {
+            return $this->missingValue;
         }
-
-        $rightIsNumber = is_int($right) || is_float($right);
-        $rightIsString = is_string($right);
 
         if (($leftIsNumber && $rightIsString) || ($leftIsString && $rightIsNumber)) {
             throw new EvaluationException(
                 sprintf('Error T2009: The values either side of operator "%s" must be of the same data type.', $operator),
                 'T2009'
-            );
-        }
-
-        if (! $rightIsNumber && ! $rightIsString) {
-            throw new EvaluationException(
-                sprintf('Error T2010: The expressions either side of operator "%s" must evaluate to numeric or string values.', $operator),
-                'T2010'
             );
         }
 
@@ -2852,7 +2977,7 @@ class Evaluator
             );
         }
 
-        return $result;
+        return JsNumber::normalize($result);
     }
 
     private function inSequence(mixed $left, mixed $right): bool
@@ -2962,6 +3087,10 @@ class Evaluator
             return '';
         }
 
+        if (! $prettify) {
+            return $this->stringifyStructure($value);
+        }
+
         $encoded = json_encode(
             $this->normalizeForJsonString($value),
             JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | ($prettify ? JSON_PRETTY_PRINT : 0)
@@ -2980,29 +3109,38 @@ class Evaluator
 
     private function stringifyNumber(int|float $value): string
     {
-        $rounded = (float) sprintf('%.14E', (float) $value);
-
-        return $this->jsonEncodeNumber($rounded);
+        return JsNumber::toJsonataString($value);
     }
 
-    private function jsonEncodeNumber(float $value): string
+    /**
+     * An array or object as jsonata-js's $string writes it: JSON.stringify, with each non-integer
+     * rounded to 15 significant digits and functions written as empty strings.
+     */
+    private function stringifyStructure(mixed $value): string
     {
-        $absolute = abs($value);
+        $this->assertFiniteNumbers($value);
 
-        if ($value !== 0.0 && ($absolute >= 1.0e21 || $absolute < 1.0e-6)) {
-            return preg_replace(
-                ['/(\\.\\d*?)0+e/', '/\\.e/', '/e([+-])0*(\\d+)/'],
-                ['$1e', 'e', 'e$1$2'],
-                strtolower(sprintf('%.14E', $value))
-            ) ?? strtolower(sprintf('%.14E', $value));
+        return JsNumber::stringify(
+            $this->unwrapTuples($value),
+            static fn (int|float $number): int|float => JsNumber::toPrecision15($number),
+            static fn (): string => ''
+        );
+    }
+
+    private function assertFiniteNumbers(mixed $value): void
+    {
+        if (is_float($value) && (is_infinite($value) || is_nan($value))) {
+            throw new EvaluationException(
+                'Error D1001: Number out of range.',
+                'D1001'
+            );
         }
 
-        $decimals = max(0, 15 - (int) floor(log10($absolute === 0.0 ? 1.0 : $absolute)) - 1);
-        $string = number_format($value, $decimals, '.', '');
-
-        return str_contains($string, '.')
-            ? rtrim(rtrim($string, '0'), '.')
-            : $string;
+        if (is_array($value)) {
+            foreach ($value as $item) {
+                $this->assertFiniteNumbers($item);
+            }
+        }
     }
 
     public function stringifyPublic(mixed $value, bool $prettify = false): string
@@ -3127,6 +3265,8 @@ class Evaluator
                 'D2014'
             );
         }
+
+        $this->assertSequenceSize($size);
 
         return [$start, $end];
     }
@@ -3328,14 +3468,20 @@ class Evaluator
         ], $parent ?? $this->tupleParent($value), $this->tupleLookupParent($value), $parentContextParent ?? $this->tupleParentContextParent($value));
     }
 
+    /**
+     * A grouping's object: an empty stdClass when it has no keys, as JavaScript gives {}.
+     *
+     * @param  array<string, mixed>  $object
+     */
+    private function objectOrEmpty(array $object): array|stdClass
+    {
+        return $object === [] ? new stdClass : $object;
+    }
+
     private function unwrapTuples(mixed $value): mixed
     {
         if ($this->isTuple($value)) {
             return $this->unwrapTuples($this->tupleValue($value));
-        }
-
-        if ($value instanceof stdClass && get_object_vars($value) === []) {
-            return [];
         }
 
         if (! is_array($value)) {

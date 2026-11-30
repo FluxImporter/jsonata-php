@@ -273,8 +273,8 @@ JSONATA;
             "math": 1 + 2 * 3,
             "threshold_met": input.index >= 2,
             "not_equal": workflow.workspace_name != "Globex",
-            "in_range": input.index in 1..3,
-            "range": 1..3,
+            "in_range": input.index in [1..3],
+            "range": [1..3],
             "array": [input.index - 1, input.index / 2, input.index % 2]
         }', $this->context);
 

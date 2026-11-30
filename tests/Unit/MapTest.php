@@ -10,7 +10,7 @@ it('preserves empty map sequences and explicit nulls like JavaScript', function 
     expect((new ExpressionService)->evaluate($expression, []))->toEqual($expected);
 })->with([
     'empty map in array constructor' => ['[$map([], function($v){$v})]', []],
-    'empty map in object' => ['{"pieces": $map([], function($v){$v})}', []],
+    'empty map in object' => ['{"pieces": $map([], function($v){$v})}', new stdClass],
     'empty map is missing' => ['$exists($map([], function($v){$v}))', false],
     'assigned empty map' => ['($pieces := $map([], function($v){$v}); [$pieces])', []],
     'explicit null in array' => ['[null]', [null]],

@@ -37,6 +37,11 @@ class BuiltinDefinition
             $validatedArguments
         );
         $context = $evaluator->normalizeValuePublic($context);
+        $hooks = $evaluator->hooks();
+
+        if ($hooks !== null) {
+            $validatedArguments = $hooks->callBuiltin($this->name, $validatedArguments, $context);
+        }
 
         return ($this->implementation)($validatedArguments, $context);
     }

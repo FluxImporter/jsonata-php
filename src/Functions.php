@@ -244,7 +244,8 @@ class Functions
                 return intval(substr($value, 2), 8);
             }
 
-            if (preg_match('/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/', $value) !== 1) {
+            // jsonata-js's pattern: JSON-style digits, so not '.5', '5.' or '+5'.
+            if (preg_match('/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/', $value) !== 1) {
                 throw new EvaluationException(
                     sprintf('Error D3030: Unable to cast value to a number: "%s"', $value),
                     'D3030'
@@ -253,7 +254,7 @@ class Functions
 
             $number = str_contains($value, '.') || stripos($value, 'e') !== false
                 ? (float) $value
-                : (int) $value;
+                : JsNumber::parseInteger($value);
 
             if (is_float($number) && (is_infinite($number) || is_nan($number))) {
                 throw new EvaluationException(
@@ -283,7 +284,7 @@ class Functions
         return $regex->toPcre();
     }
 
-    protected function toMillis(string $value, ?string $picture = null): ?int
+    protected function toMillis(string $value, ?string $picture = null): int|float|null
     {
         $formatter = new DateTimeFormatter($this->integerFormatter);
 

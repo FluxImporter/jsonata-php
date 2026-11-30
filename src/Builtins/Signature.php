@@ -195,7 +195,8 @@ class Signature
                     continue;
                 }
 
-                $validatedArguments[] = $argument;
+                // Each symbol a `+` matched is its own argument.
+                $validatedArguments[] = $arguments[$argumentIndex] ?? null;
                 $argumentIndex++;
             }
         }

@@ -65,27 +65,79 @@ class DateTimeFormatter
 
     public function __construct(private readonly IntegerFormatter $integerFormatter) {}
 
-    public function parseIsoMillis(string $value): int
+    /**
+     * jsonata-js's $toMillis without a picture: the value must match jsonata-js's ISO 8601
+     * pattern (else D3110), then it is read as V8's Date.parse reads it. A day up to 31 rolls
+     * over into the next month (2024-02-30 is 1 March), 24:00:00 is the next midnight, and a
+     * matching value that is still not a date gives NaN, as Date.parse does. A date and time
+     * without an offset is read as UTC (V8 reads it in the host's zone; Workers run in UTC).
+     */
+    public function parseIsoMillis(string $value): int|float
     {
-        $pattern = '/^(?<year>\d{4})(?:-(?<month>\d{2})(?:-(?<day>\d{2})(?:T(?<hour>\d{2}):(?<minute>\d{2})(?::(?<second>\d{2})(?:\.(?<fraction>\d{1,9}))?)?(?<tz>Z|[+-]\d{2}:?\d{2})?)?)?)?$/';
+        $pattern = '/^(?<year>\d{4})(?:-(?<month>[01]\d))?(?:-(?<day>[0-3]\d))?'
+            .'(?:T(?<hour>[0-2]\d):(?<minute>[0-5]\d):(?<second>[0-5]\d))?(?:\.(?<fraction>\d+))?'
+            .'(?<tz>[+-][0-2]\d:?[0-5]\d|Z)?$/';
 
-        if (preg_match($pattern, $value, $matches) !== 1) {
+        if (preg_match($pattern, $value, $matches, PREG_UNMATCHED_AS_NULL) !== 1) {
             throw new EvaluationException(
                 sprintf('Error D3110: The argument of the toMillis function must be an ISO 8601 formatted timestamp. Given "%s"', $value),
                 'D3110'
             );
         }
 
-        return $this->partsToMillis([
-            'year' => (int) $matches['year'],
-            'month' => isset($matches['month']) && $matches['month'] !== '' ? (int) $matches['month'] : 1,
-            'day' => isset($matches['day']) && $matches['day'] !== '' ? (int) $matches['day'] : 1,
-            'hour' => isset($matches['hour']) && $matches['hour'] !== '' ? (int) $matches['hour'] : 0,
-            'minute' => isset($matches['minute']) && $matches['minute'] !== '' ? (int) $matches['minute'] : 0,
-            'second' => isset($matches['second']) && $matches['second'] !== '' ? (int) $matches['second'] : 0,
-            'millisecond' => isset($matches['fraction']) && $matches['fraction'] !== '' ? (int) substr(str_pad($matches['fraction'], 3, '0'), 0, 3) : 0,
-            'timezone' => isset($matches['tz']) && $matches['tz'] !== '' ? $this->normalizeParsedTimezone($matches['tz']) : '+00:00',
-        ]);
+        $hasTime = $matches['hour'] !== null;
+        $tz = $matches['tz'];
+
+        if (
+            ($matches['day'] !== null && $matches['month'] === null)
+            || ($matches['fraction'] !== null && ! $hasTime)
+            || ($tz !== null && $tz !== 'Z' && ! $hasTime)
+        ) {
+            return NAN;
+        }
+
+        $month = $matches['month'] === null ? 1 : (int) $matches['month'];
+        $day = $matches['day'] === null ? 1 : (int) $matches['day'];
+        $hour = $hasTime ? (int) $matches['hour'] : 0;
+        $minute = $hasTime ? (int) $matches['minute'] : 0;
+        $second = $hasTime ? (int) $matches['second'] : 0;
+        $millisecond = $matches['fraction'] === null ? 0 : (int) str_pad(substr($matches['fraction'], 0, 3), 3, '0');
+
+        if (
+            $month < 1 || $month > 12 || $day < 1 || $day > 31 || $hour > 24
+            || ($hour === 24 && ($minute !== 0 || $second !== 0 || $millisecond !== 0))
+        ) {
+            return NAN;
+        }
+
+        $offsetMinutes = 0;
+
+        if ($tz !== null && $tz !== 'Z') {
+            $offsetHours = (int) substr($tz, 1, 2);
+            if ($offsetHours > 23) {
+                return NAN;
+            }
+
+            $offsetMinutes = ($offsetHours * 60 + (int) substr($tz, -2)) * ($tz[0] === '-' ? -1 : 1);
+        }
+
+        $days = $this->daysFromCivil((int) $matches['year'], $month, 1) + $day - 1;
+
+        return ((($days * 24 + $hour) * 60 + $minute - $offsetMinutes) * 60 + $second) * 1000 + $millisecond;
+    }
+
+    /**
+     * Days from 1970-01-01 to the given proleptic Gregorian date (Howard Hinnant's algorithm).
+     */
+    private function daysFromCivil(int $year, int $month, int $day): int
+    {
+        $year -= $month <= 2 ? 1 : 0;
+        $era = intdiv($year >= 0 ? $year : $year - 399, 400);
+        $yearOfEra = $year - $era * 400;
+        $dayOfYear = intdiv(153 * ($month + ($month > 2 ? -3 : 9)) + 2, 5) + $day - 1;
+        $dayOfEra = $yearOfEra * 365 + intdiv($yearOfEra, 4) - intdiv($yearOfEra, 100) + $dayOfYear;
+
+        return $era * 146097 + $dayOfEra - 719468;
     }
 
     public function parseMillis(string $value, string $picture): ?int

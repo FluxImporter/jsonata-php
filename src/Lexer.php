@@ -334,6 +334,12 @@ class Lexer
             }
         }
 
+        if ($codepoint >= 0xD800 && $codepoint <= 0xDFFF) {
+            // A lone surrogate, as JavaScript strings may hold one. UTF-8 cannot, so it is kept as
+            // its three-byte (WTF-8) form, which the URL functions refuse as JavaScript does.
+            return chr(0xE0 | ($codepoint >> 12)).chr(0x80 | (($codepoint >> 6) & 0x3F)).chr(0x80 | ($codepoint & 0x3F));
+        }
+
         return mb_chr($codepoint, 'UTF-8');
     }
 
@@ -398,7 +404,7 @@ class Lexer
             }
         }
 
-        $value = $hasDecimalPoint ? (float) $buffer : (int) $buffer;
+        $value = $hasDecimalPoint ? (float) $buffer : JsNumber::parseInteger($buffer);
 
         if (is_float($value) && (is_infinite($value) || is_nan($value))) {
             throw new EvaluationException(

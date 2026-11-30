@@ -41,45 +41,56 @@ trait RegistersEncodingBuiltins
             );
         }
 
-        $encoded = rawurlencode($value);
+        // rawurlencode leaves A-Z a-z 0-9 - _ . ~; encodeURIComponent also leaves ! * ' ( ),
+        // and encodeURI also leaves ; , / ? : @ & = + $ # (but not [ and ]).
+        $unescaped = ['%21' => '!', '%2A' => '*', '%27' => '\'', '%28' => '(', '%29' => ')'];
 
-        if ($component) {
-            return $encoded;
+        if (! $component) {
+            $unescaped += [
+                '%3B' => ';', '%2C' => ',', '%2F' => '/', '%3F' => '?', '%3A' => ':', '%40' => '@',
+                '%26' => '&', '%3D' => '=', '%2B' => '+', '%24' => '$', '%23' => '#',
+            ];
         }
 
-        return strtr($encoded, [
-            '%3A' => ':',
-            '%2F' => '/',
-            '%3F' => '?',
-            '%23' => '#',
-            '%5B' => '[',
-            '%5D' => ']',
-            '%40' => '@',
-            '%21' => '!',
-            '%24' => '$',
-            '%26' => '&',
-            '%27' => '\'',
-            '%28' => '(',
-            '%29' => ')',
-            '%2A' => '*',
-            '%2B' => '+',
-            '%2C' => ',',
-            '%3B' => ';',
-            '%3D' => '=',
-        ]);
+        return strtr(rawurlencode($value), $unescaped);
     }
 
+    /**
+     * decodeURIComponent, or decodeURI for $decodeUrl, which keeps the escapes of the characters
+     * encodeURI leaves (`%2F` stays `%2F`). A `%` without two hex digits after it, or escapes
+     * that are not UTF-8, fail with D3140 as JavaScript's URIError does.
+     */
     private function decodeUrlString(string $value, string $functionName): string
     {
-        $decoded = rawurldecode($value);
+        $malformed = new EvaluationException(
+            sprintf('Error D3140: Malformed URL passed to $%s(): "%s"', $functionName, $value),
+            'D3140'
+        );
 
-        if (! mb_check_encoding($decoded, 'UTF-8')) {
-            throw new EvaluationException(
-                sprintf('Error D3140: Malformed URL passed to $%s(): "%s"', $functionName, $value),
-                'D3140'
-            );
+        if (preg_match('/%(?![0-9A-Fa-f]{2})/', $value) === 1) {
+            throw $malformed;
         }
 
-        return $decoded;
+        $keep = $functionName === 'decodeUrl' ? ';/?:@&=+$,#' : '';
+
+        return (string) preg_replace_callback(
+            '/(?:%[0-9A-Fa-f]{2})+/',
+            static function (array $run) use ($malformed, $keep): string {
+                if (! mb_check_encoding(rawurldecode($run[0]), 'UTF-8')) {
+                    throw $malformed;
+                }
+
+                return (string) preg_replace_callback(
+                    '/%[0-9A-Fa-f]{2}/',
+                    static function (array $escape) use ($keep): string {
+                        $character = chr((int) hexdec(substr($escape[0], 1)));
+
+                        return $keep !== '' && str_contains($keep, $character) ? $escape[0] : $character;
+                    },
+                    $run[0]
+                );
+            },
+            $value
+        );
     }
 }

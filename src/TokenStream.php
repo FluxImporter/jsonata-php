@@ -134,6 +134,15 @@ class TokenStream
             return $this->advance();
         }
 
+        if ($token['type'] === 'eof') {
+            throw new EvaluationException(
+                'Error S0207: Unexpected end of expression',
+                'S0207',
+                (int) $token['position'],
+                ['position' => (int) $token['position']]
+            );
+        }
+
         throw $this->syntaxError(
             sprintf('Expected one of [%s], found [%s].', implode(', ', $types), (string) ($token['value'] ?? $token['type'])),
             (int) $token['position']

@@ -355,5 +355,43 @@ JS;
 
     expect($process->isSuccessful())->toBeTrue($process->getErrorOutput());
 
-    return json_decode($process->getOutput(), true, 512, JSON_THROW_ON_ERROR);
+    return jsonata_test_keep_empty_objects(json_decode($process->getOutput(), false, 512, JSON_THROW_ON_ERROR));
+}
+
+/**
+ * Objects decoded as stdClass become arrays, except an empty one, which stays an empty stdClass:
+ * the fork gives an empty object as an empty stdClass, as JavaScript tells {} from [].
+ */
+function jsonata_test_keep_empty_objects(mixed $value): mixed
+{
+    if ($value instanceof stdClass) {
+        $properties = get_object_vars($value);
+
+        return $properties === [] ? new stdClass : array_map('jsonata_test_keep_empty_objects', $properties);
+    }
+
+    return is_array($value) ? array_map('jsonata_test_keep_empty_objects', $value) : $value;
+}
+
+function jsonata_upstream_all_cases(): array
+{
+    return array_map(
+        fn (array $case): array => [$case],
+        jsonata_test_upstream_cases()
+    );
+}
+
+function jsonata_upstream_input(array $case): mixed
+{
+    if (array_key_exists('data', $case)) {
+        return $case['data'];
+    }
+
+    $dataset = $case['dataset'] ?? null;
+
+    if ($dataset === null) {
+        return null;
+    }
+
+    return jsonata_test_upstream_datasets()[$dataset] ?? null;
 }
