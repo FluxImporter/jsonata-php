@@ -1,8 +1,8 @@
 <?php
 
-namespace JsonataPhp\Formatters;
+namespace FluxImporter\Vendor\Jsonata\Formatters;
 
-use JsonataPhp\EvaluationException;
+use FluxImporter\Vendor\Jsonata\EvaluationException;
 
 class IntegerFormatter
 {

@@ -1,6 +1,6 @@
 <?php
 
-use JsonataPhp\ExpressionService;
+use FluxImporter\Vendor\Jsonata\ExpressionService;
 
 it('preserves empty map sequences and explicit nulls like JavaScript', function (string $expression, mixed $expected) {
     $js = jsonata_test_evaluate_with_local_js($expression, []);

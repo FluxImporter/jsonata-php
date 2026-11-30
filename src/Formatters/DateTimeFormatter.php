@@ -1,10 +1,10 @@
 <?php
 
-namespace JsonataPhp\Formatters;
+namespace FluxImporter\Vendor\Jsonata\Formatters;
 
 use DateTimeImmutable;
 use DateTimeZone;
-use JsonataPhp\EvaluationException;
+use FluxImporter\Vendor\Jsonata\EvaluationException;
 
 class DateTimeFormatter
 {

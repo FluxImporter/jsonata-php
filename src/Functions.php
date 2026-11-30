@@ -1,20 +1,20 @@
 <?php
 
-namespace JsonataPhp;
+namespace FluxImporter\Vendor\Jsonata;
 
 use Closure;
-use JsonataPhp\Builtins\BuiltinDefinition;
-use JsonataPhp\Builtins\BuiltinSupport;
-use JsonataPhp\Builtins\RegistersCollectionBuiltins;
-use JsonataPhp\Builtins\RegistersDatetimeBuiltins;
-use JsonataPhp\Builtins\RegistersEncodingBuiltins;
-use JsonataPhp\Builtins\RegistersMetaBuiltins;
-use JsonataPhp\Builtins\RegistersNumericBuiltins;
-use JsonataPhp\Builtins\RegistersObjectBuiltins;
-use JsonataPhp\Builtins\RegistersStringBuiltins;
-use JsonataPhp\Formatters\DateTimeFormatter;
-use JsonataPhp\Formatters\IntegerFormatter;
-use JsonataPhp\Formatters\NumberFormatter;
+use FluxImporter\Vendor\Jsonata\Builtins\BuiltinDefinition;
+use FluxImporter\Vendor\Jsonata\Builtins\BuiltinSupport;
+use FluxImporter\Vendor\Jsonata\Builtins\RegistersCollectionBuiltins;
+use FluxImporter\Vendor\Jsonata\Builtins\RegistersDatetimeBuiltins;
+use FluxImporter\Vendor\Jsonata\Builtins\RegistersEncodingBuiltins;
+use FluxImporter\Vendor\Jsonata\Builtins\RegistersMetaBuiltins;
+use FluxImporter\Vendor\Jsonata\Builtins\RegistersNumericBuiltins;
+use FluxImporter\Vendor\Jsonata\Builtins\RegistersObjectBuiltins;
+use FluxImporter\Vendor\Jsonata\Builtins\RegistersStringBuiltins;
+use FluxImporter\Vendor\Jsonata\Formatters\DateTimeFormatter;
+use FluxImporter\Vendor\Jsonata\Formatters\IntegerFormatter;
+use FluxImporter\Vendor\Jsonata\Formatters\NumberFormatter;
 use ReflectionFunction;
 
 class Functions

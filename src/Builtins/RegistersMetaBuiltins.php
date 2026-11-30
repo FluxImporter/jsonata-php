@@ -1,9 +1,9 @@
 <?php
 
-namespace JsonataPhp\Builtins;
+namespace FluxImporter\Vendor\Jsonata\Builtins;
 
-use JsonataPhp\EvaluationException;
-use JsonataPhp\Evaluator;
+use FluxImporter\Vendor\Jsonata\EvaluationException;
+use FluxImporter\Vendor\Jsonata\Evaluator;
 
 trait RegistersMetaBuiltins
 {

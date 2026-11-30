@@ -1,7 +1,7 @@
 <?php
 
-use JsonataPhp\Lexer;
-use JsonataPhp\Parser;
+use FluxImporter\Vendor\Jsonata\Lexer;
+use FluxImporter\Vendor\Jsonata\Parser;
 
 describe('Parser', function () {
     it('parses object literals with nested property access', function () {

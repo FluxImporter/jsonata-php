@@ -2,11 +2,21 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   test:
+    name: Lint and upstream fixture suite (PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 8.1 is the lowest version composer.json allows; the fork exists to support it.
+        php: ['8.1', '8.3']
 
     steps:
       - name: Checkout
@@ -15,9 +25,10 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: "8.2"
+          php-version: ${{ matrix.php }}
           tools: composer:v2
           extensions: json
+          coverage: none
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -26,10 +37,10 @@ jobs:
           cache: npm
 
       - name: Install PHP dependencies
-        run: composer install --prefer-dist --no-interaction
+        run: composer install --prefer-dist --no-interaction --no-progress
 
       - name: Install Node dependencies
-        run: npm install
+        run: npm ci
 
       - name: Run linter
         run: composer lint

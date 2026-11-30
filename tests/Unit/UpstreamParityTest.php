@@ -1,7 +1,7 @@
 <?php
 
-use JsonataPhp\EvaluationException;
-use JsonataPhp\ExpressionService;
+use FluxImporter\Vendor\Jsonata\EvaluationException;
+use FluxImporter\Vendor\Jsonata\ExpressionService;
 
 function jsonata_upstream_theme_cases(string $theme): array
 {

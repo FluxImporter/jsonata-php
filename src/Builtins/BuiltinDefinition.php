@@ -1,9 +1,9 @@
 <?php
 
-namespace JsonataPhp\Builtins;
+namespace FluxImporter\Vendor\Jsonata\Builtins;
 
 use Closure;
-use JsonataPhp\Evaluator;
+use FluxImporter\Vendor\Jsonata\Evaluator;
 
 class BuiltinDefinition
 {

@@ -1,6 +1,6 @@
 <?php
 
-use JsonataPhp\ExpressionService;
+use FluxImporter\Vendor\Jsonata\ExpressionService;
 use Symfony\Component\Process\Process;
 
 describe('Jsonata PHP and JS parity', function () {

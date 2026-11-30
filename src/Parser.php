@@ -1,8 +1,8 @@
 <?php
 
-namespace JsonataPhp;
+namespace FluxImporter\Vendor\Jsonata;
 
-use JsonataPhp\Builtins\Signature;
+use FluxImporter\Vendor\Jsonata\Builtins\Signature;
 
 class Parser
 {

@@ -1,9 +1,9 @@
 <?php
 
-namespace JsonataPhp;
+namespace FluxImporter\Vendor\Jsonata;
 
 use Closure;
-use JsonataPhp\Builtins\Signature;
+use FluxImporter\Vendor\Jsonata\Builtins\Signature;
 use stdClass;
 
 class Evaluator

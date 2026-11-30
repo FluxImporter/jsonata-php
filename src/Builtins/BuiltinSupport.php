@@ -1,13 +1,13 @@
 <?php
 
-namespace JsonataPhp\Builtins;
+namespace FluxImporter\Vendor\Jsonata\Builtins;
 
 use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
-use JsonataPhp\EvaluationException;
-use JsonataPhp\Evaluator;
-use JsonataPhp\RegexPattern;
+use FluxImporter\Vendor\Jsonata\EvaluationException;
+use FluxImporter\Vendor\Jsonata\Evaluator;
+use FluxImporter\Vendor\Jsonata\RegexPattern;
 use ReflectionFunction;
 use WeakMap;
 

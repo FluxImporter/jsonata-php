@@ -1,6 +1,6 @@
 <?php
 
-namespace JsonataPhp;
+namespace FluxImporter\Vendor\Jsonata;
 
 class TokenStream
 {

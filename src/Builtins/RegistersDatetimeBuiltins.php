@@ -1,8 +1,8 @@
 <?php
 
-namespace JsonataPhp\Builtins;
+namespace FluxImporter\Vendor\Jsonata\Builtins;
 
-use JsonataPhp\Evaluator;
+use FluxImporter\Vendor\Jsonata\Evaluator;
 
 trait RegistersDatetimeBuiltins
 {

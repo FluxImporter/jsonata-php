@@ -1,9 +1,9 @@
 <?php
 
-namespace JsonataPhp;
+namespace FluxImporter\Vendor\Jsonata;
 
-use JsonataPhp\Formatters\IntegerFormatter;
-use JsonataPhp\Formatters\NumberFormatter;
+use FluxImporter\Vendor\Jsonata\Formatters\IntegerFormatter;
+use FluxImporter\Vendor\Jsonata\Formatters\NumberFormatter;
 
 class ExpressionService
 {

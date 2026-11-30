@@ -1,12 +1,12 @@
 <?php
 
-use JsonataPhp\Evaluator;
-use JsonataPhp\ExpressionService;
-use JsonataPhp\Formatters\IntegerFormatter;
-use JsonataPhp\Formatters\NumberFormatter;
-use JsonataPhp\Functions;
-use JsonataPhp\Lexer;
-use JsonataPhp\Parser;
+use FluxImporter\Vendor\Jsonata\Evaluator;
+use FluxImporter\Vendor\Jsonata\ExpressionService;
+use FluxImporter\Vendor\Jsonata\Formatters\IntegerFormatter;
+use FluxImporter\Vendor\Jsonata\Formatters\NumberFormatter;
+use FluxImporter\Vendor\Jsonata\Functions;
+use FluxImporter\Vendor\Jsonata\Lexer;
+use FluxImporter\Vendor\Jsonata\Parser;
 use Symfony\Component\Process\Process;
 
 function jsonata_test_resolve(string $class): object
