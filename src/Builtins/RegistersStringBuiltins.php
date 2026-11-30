@@ -5,6 +5,7 @@ namespace FluxImporter\Vendor\Jsonata\Builtins;
 use Closure;
 use FluxImporter\Vendor\Jsonata\EvaluationException;
 use FluxImporter\Vendor\Jsonata\Evaluator;
+use FluxImporter\Vendor\Jsonata\JsString;
 
 trait RegistersStringBuiltins
 {
@@ -18,9 +19,10 @@ trait RegistersStringBuiltins
                 $arguments[0] ?? null,
                 (bool) ($arguments[1] ?? false)
             ), '<x-b?:s>'),
-            $this->builtin('join', function (array $arguments) use ($evaluator): ?string {
-                if (! array_key_exists(0, $arguments) || $arguments[0] === null) {
-                    return null;
+            $this->builtin('join', function (array $arguments) use ($evaluator): mixed {
+                // Nothing to join is no result, as in jsonata-js.
+                if (! array_key_exists(0, $arguments) || $arguments[0] === null || $evaluator->isMissing($arguments[0])) {
+                    return $evaluator->missingValuePublic();
                 }
 
                 $values = array_map(
@@ -30,44 +32,35 @@ trait RegistersStringBuiltins
 
                 return implode($evaluator->stringifyPublic($arguments[1] ?? ''), $values);
             }, '<a<s>s?:s>'),
-            $this->builtin('length', fn (array $arguments): int => count($this->stringToArray($evaluator->stringifyPublic($arguments[0] ?? ''))), '<s-:n>'),
-            $this->builtin('substring', function (array $arguments) use ($evaluator): string {
-                $value = $evaluator->stringifyPublic($arguments[0] ?? '');
-                $start = (int) ($arguments[1] ?? 0);
-                $length = array_key_exists(2, $arguments) ? (int) $arguments[2] : null;
-                $characters = $this->stringToArray($value);
-                $characterCount = count($characters);
-
-                if ($characterCount + $start < 0) {
-                    $start = 0;
-                }
-
-                $startIndex = $start >= 0 ? $start : max(0, $characterCount + $start);
-
-                if ($length !== null) {
-                    if ($length <= 0) {
-                        return '';
-                    }
-
-                    $endIndex = $start >= 0
-                        ? $start + $length
-                        : max(0, $characterCount + $start + $length);
-
-                    return implode('', array_slice($characters, $startIndex, max(0, $endIndex - $startIndex)));
-                }
-
-                return implode('', array_slice($characters, $startIndex));
-            }, '<s-nn?:s>'),
+            // By code point, without an array of characters (EmDash replaces both for the same reason).
+            $this->builtin('length', fn (array $arguments): int => JsString::length($evaluator->stringifyPublic($arguments[0] ?? '')), '<s-:n>'),
+            $this->builtin('substring', fn (array $arguments): string => JsString::substring(
+                $evaluator->stringifyPublic($arguments[0] ?? ''),
+                $arguments[1] ?? null,
+                $arguments[2] ?? null
+            ), '<s-nn?:s>'),
             $this->builtin('substringBefore', function (array $arguments) use ($evaluator): string {
                 $value = $evaluator->stringifyPublic($arguments[0] ?? '');
-                $needle = $evaluator->stringifyPublic($arguments[1] ?? '');
+
+                // A missing needle is never found (jsonata-js looks for "undefined").
+                if (($arguments[1] ?? null) === null) {
+                    return $value;
+                }
+
+                $needle = $evaluator->stringifyPublic($arguments[1]);
                 $position = mb_strpos($value, $needle);
 
                 return $position === false ? $value : mb_substr($value, 0, $position);
             }, '<s-s:s>'),
             $this->builtin('substringAfter', function (array $arguments) use ($evaluator): string {
                 $value = $evaluator->stringifyPublic($arguments[0] ?? '');
-                $needle = $evaluator->stringifyPublic($arguments[1] ?? '');
+
+                // A missing needle is never found (jsonata-js looks for "undefined").
+                if (($arguments[1] ?? null) === null) {
+                    return $value;
+                }
+
+                $needle = $evaluator->stringifyPublic($arguments[1]);
                 $position = mb_strpos($value, $needle);
 
                 return $position === false ? $value : mb_substr($value, $position + mb_strlen($needle));
@@ -88,9 +81,14 @@ trait RegistersStringBuiltins
 
                 return $this->support->padString($value, $width, $character);
             }, '<s-ns?:s>'),
-            $this->builtin('contains', function (array $arguments) use ($evaluator): bool {
+            $this->builtin('contains', function (array $arguments) use ($evaluator): mixed {
+                // A missing pattern gives no result, as in jsonata-js.
+                if (($arguments[1] ?? null) === null) {
+                    return $evaluator->missingValuePublic();
+                }
+
                 $value = $evaluator->stringifyPublic($arguments[0] ?? '');
-                $search = $arguments[1] ?? '';
+                $search = $arguments[1];
 
                 if ($this->isRegexLiteral($search)) {
                     return preg_match($this->toPregPattern($search), $value) === 1;
@@ -108,10 +106,15 @@ trait RegistersStringBuiltins
                 $search = $evaluator->stringifyPublic($search);
 
                 return $search === '' || mb_strpos($value, $search) !== false;
-            }),
-            $this->builtin('split', function (array $arguments) use ($evaluator): array {
+            }, '<s-(sf):b>'),
+            $this->builtin('split', function (array $arguments) use ($evaluator): mixed {
+                // A missing separator gives no result (jsonata-js throws a TypeError here).
+                if (($arguments[1] ?? null) === null) {
+                    return $evaluator->missingValuePublic();
+                }
+
                 $value = $evaluator->stringifyPublic($arguments[0] ?? '');
-                $separator = $arguments[1] ?? '';
+                $separator = $arguments[1];
                 $limit = array_key_exists(2, $arguments) ? (int) floor((float) $arguments[2]) : null;
 
                 if ($limit === 0) {
@@ -147,7 +150,12 @@ trait RegistersStringBuiltins
 
                 return $limit === null ? $parts : array_slice($parts, 0, $limit);
             }, '<s-(sf)n?:a<s>>'),
-            $this->builtin('replace', function (array $arguments) use ($evaluator): string {
+            $this->builtin('replace', function (array $arguments) use ($evaluator): mixed {
+                // A missing pattern or replacement gives no result (jsonata-js inserts "undefined").
+                if (($arguments[1] ?? null) === null || ($arguments[2] ?? null) === null) {
+                    return $evaluator->missingValuePublic();
+                }
+
                 $value = $evaluator->stringifyPublic($arguments[0] ?? '');
                 $pattern = $arguments[1] ?? '';
                 $replacement = $arguments[2] ?? '';
@@ -519,13 +527,5 @@ trait RegistersStringBuiltins
         }
 
         return $match;
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    private function stringToArray(string $value): array
-    {
-        return preg_split('//u', $value, -1, PREG_SPLIT_NO_EMPTY) ?: [];
     }
 }

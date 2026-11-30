@@ -16,7 +16,7 @@ Install it from this repository (it isn't on Packagist):
 ```json
 {
     "repositories": [{ "type": "vcs", "url": "https://github.com/FluxImporter/jsonata-php" }],
-    "require": { "fluximporter/jsonata-php": "^0.1" }
+    "require": { "fluximporter/jsonata-php": "^0.2" }
 }
 ```
 

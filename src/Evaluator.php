@@ -207,13 +207,14 @@ class Evaluator
      *
      * @param  array<string, mixed>  $ast
      */
-    private function evaluateWithHooks(array $ast, mixed $context, Closure $evaluate): mixed
+    private function evaluateWithHooks(array $ast, mixed $context, Closure $evaluate, bool $deepens = true): mixed
     {
         if ($this->options === null) {
             return $evaluate();
         }
 
-        $this->depth++;
+        $depth = $this->depth;
+        $this->depth += $deepens ? 1 : 0;
 
         try {
             $this->guardrails();
@@ -229,7 +230,7 @@ class Evaluator
 
             return $result;
         } finally {
-            $this->depth--;
+            $this->depth = $depth;
         }
     }
 
@@ -315,6 +316,28 @@ class Evaluator
      * @param  array<string, mixed>  $environment
      */
     private function evaluateTailAst(array $ast, mixed $context, array &$environment, mixed $rootContext): mixed
+    {
+        if ($this->options === null || ! in_array($ast['type'], ['call', 'conditional', 'grouping', 'sequence'], true)) {
+            return $this->evaluateTailNode($ast, $context, $environment, $rootContext);
+        }
+
+        // A node in tail position counts like any other for the hooks and the time limit, but
+        // not for the depth: a tail call doesn't deepen the stack.
+        return $this->evaluateWithHooks(
+            $ast,
+            $context,
+            function () use ($ast, $context, &$environment, $rootContext): mixed {
+                return $this->evaluateTailNode($ast, $context, $environment, $rootContext);
+            },
+            false
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $ast
+     * @param  array<string, mixed>  $environment
+     */
+    private function evaluateTailNode(array $ast, mixed $context, array &$environment, mixed $rootContext): mixed
     {
         return match ($ast['type']) {
             'call' => $this->evaluateCall($ast, $context, $environment, $rootContext, true),
@@ -1793,7 +1816,9 @@ class Evaluator
             if ($tailPosition) {
                 $this->tailCallCount++;
 
-                if ($this->tailCallCount > self::MAX_TAIL_CALLS) {
+                // With hooks the caller counts the work (a step limit), so the cap would only stop
+                // loops the caller allows.
+                if ($this->options?->hooks === null && $this->tailCallCount > self::MAX_TAIL_CALLS) {
                     throw new EvaluationException(
                         'Error U1001: Stack overflow error.',
                         'U1001',

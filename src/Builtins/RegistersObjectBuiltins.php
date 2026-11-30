@@ -17,7 +17,7 @@ trait RegistersObjectBuiltins
                 $key = $arguments[1] ?? null;
 
                 if (! is_string($key) && ! is_int($key)) {
-                    return null;
+                    return $evaluator->missingValuePublic();
                 }
 
                 return $this->lookupValue($input, (string) $key, $evaluator);
