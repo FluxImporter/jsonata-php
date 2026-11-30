@@ -3,6 +3,27 @@
 This fork of [jhumanj/jsonata-php](https://github.com/JhumanJ/jsonata-php) follows upstream v0.0.9. Each change is
 checked against `jsonata` 2.2.2, which the upstream fixture suite now runs against (it ran against 2.1.0).
 
+## 0.2.0
+
+Breaking: built-ins give different results for missing arguments, and `EvaluationHooks::callBuiltin` sees them
+differently.
+
+- **Missing arguments as in jsonata-js.** A missing first argument still gives no result, but a missing argument after it
+  now counts as left out, where every missing argument used to give no result: `$substring(s, 1, nope)`,
+  `$round(n, nope)`, `$pad(s, 5, nope)`, `$split(s, ',', nope)`, `$reduce(a, f, nope)`, `$toMillis(s, nope)` and so on
+  now give jsonata-js's results. `$power(2, nope)` is D3061. `$contains`, `$replace` and `$split` give no result for a
+  missing pattern, replacement or separator, and `$substringBefore`/`$substringAfter` return the string for a missing
+  needle. `$join` and `$boolean` of nothing give no result. `$contains` checks its signature (`<s-(sf):b>`).
+- **`$lookup`** gives no result for an absent key (a `null` that is there stays `null`), and keeps `null`s from an array.
+- **`$length` and `$substring`** count code points with `mb_strlen`/`mb_substr` (a lone surrogate counts as one) instead
+  of building an array of every character, which could take hundreds of megabytes on a long string. `$substring`
+  follows jsonata-js for fractional and negative positions (`$substring('abcdef', 1.7, 2.9)` is `"bcd"`).
+- **`EvaluationHooks::callBuiltin`** now runs before the missing-argument rule, so it sees every call. A missing argument
+  is left out of the array it gets, keys kept (`$pad('a', nope, '-')` gives `[0 => 'a', 2 => '-']`).
+- **With hooks, tail calls are counted and not capped.** Nodes in tail position go through the hooks and the time limit
+  (not the depth), and the 10,000 tail-call cap applies only to an evaluation without hooks, so the hooks' own
+  count decides how long a loop runs.
+
 ## 0.1.0
 
 ### Packaging

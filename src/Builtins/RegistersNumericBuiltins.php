@@ -51,7 +51,16 @@ trait RegistersNumericBuiltins
             }, '<n-:n>'),
             $this->builtin('power', function (array $arguments): int|float {
                 $base = $this->toNumber($arguments[0] ?? null);
-                $exponent = $this->toNumber($arguments[1] ?? null);
+
+                // jsonata-js: Math.pow(base, undefined) is NaN, an invalid number.
+                if (($arguments[1] ?? null) === null) {
+                    throw new EvaluationException(
+                        sprintf('Error D3061: The power function produced an invalid JSON number for base=%s exponent=undefined.', $base),
+                        'D3061'
+                    );
+                }
+
+                $exponent = $this->toNumber($arguments[1]);
                 $result = $base ** $exponent;
 
                 if (is_infinite($result) || is_nan($result)) {

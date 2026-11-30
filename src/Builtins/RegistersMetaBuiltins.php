@@ -14,7 +14,9 @@ trait RegistersMetaBuiltins
     {
         return [
             $this->builtin('exists', fn (array $arguments): bool => array_key_exists(0, $arguments) && ! $this->support->isMissingLike($arguments[0], $evaluator), '<x:b>'),
-            $this->builtin('boolean', fn (array $arguments): bool => $evaluator->isTruthyPublic($arguments[0] ?? null), '<x-:b>'),
+            $this->builtin('boolean', fn (array $arguments): mixed => array_key_exists(0, $arguments) && $evaluator->isMissing($arguments[0])
+                ? $evaluator->missingValuePublic()
+                : $evaluator->isTruthyPublic($arguments[0] ?? null), '<x-:b>'),
             $this->builtin('not', fn (array $arguments): bool => ! $evaluator->isTruthyPublic($arguments[0] ?? null), '<x-:b>'),
             $this->builtin('type', function (array $arguments) use ($evaluator): mixed {
                 $type = $this->jsonTypeSymbol($arguments[0] ?? null, $evaluator);
