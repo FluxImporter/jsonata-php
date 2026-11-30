@@ -3,6 +3,14 @@
 This fork of [jhumanj/jsonata-php](https://github.com/JhumanJ/jsonata-php) follows upstream v0.0.9. Each change is
 checked against `jsonata` 2.2.2, which the upstream fixture suite now runs against (it ran against 2.1.0).
 
+## 0.2.2
+
+- **`?:` and `??` are conditions, as jsonata-js parses them** (`a ? a : b` and `$exists(a) ? a : b`). Their right side
+  is evaluated only when it's needed (`1 ?: $pad('a', 100000000)` is 1; it used to evaluate the `$pad`), is in a
+  lambda's tail position (`$n ?: $f($n)` ends where it used to recurse until D1011), and takes everything after the
+  operator, so `a ?: b ?: c` is `a ?: (b ?: c)` and `1 ?: 0 ? 'yes' : 'no'` is 1. The parser no longer produces a
+  `binary` node for either operator.
+
 ## 0.2.1
 
 - **Tail calls run in a loop (jsonata-js's trampoline).** A lambda returns a call in its tail position as a `TailCall`

@@ -110,24 +110,24 @@ class Parser
     {
         $expression = $this->parseOr($stream);
 
-        while (true) {
-            if ($stream->match('operator', '??')) {
-                $operator = '??';
-            } elseif ($stream->match('operator', '?:')) {
-                $operator = '?:';
-            } else {
-                break;
-            }
-
-            $expression = [
-                'type' => 'binary',
-                'operator' => $operator,
-                'left' => $expression,
-                'right' => $this->parseOr($stream),
-            ];
+        if ($stream->match('operator', '?:')) {
+            $test = $expression;
+        } elseif ($stream->match('operator', '??')) {
+            $test = ['type' => 'call', 'callee' => ['type' => 'variable', 'name' => '$exists'], 'arguments' => [$expression]];
+        } else {
+            return $expression;
         }
 
-        return $expression;
+        // As jsonata-js parses them: `a ?: b` is `a ? a : b` and `a ?? b` is `$exists(a) ? a : b`,
+        // so the right side is evaluated only when it's needed and is in a lambda's tail position;
+        // it takes everything after the operator (jsonata-js's `expression(0)`), so
+        // `a ?: b ?: c` is `a ?: (b ?: c)` and `1 ?: 0 ? 'yes' : 'no'` is 1.
+        return [
+            'type' => 'conditional',
+            'test' => $test,
+            'consequent' => $expression,
+            'alternate' => $this->parseConditional($stream),
+        ];
     }
 
     /**
