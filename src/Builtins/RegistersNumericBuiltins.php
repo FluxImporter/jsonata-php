@@ -85,8 +85,9 @@ trait RegistersNumericBuiltins
                 return $this->numberFormatter->format($value, $picture, $options);
             }, '<n-so?:s>'),
             $this->builtin('formatBase', function (array $arguments): string {
-                $value = (int) round($this->toNumber($arguments[0] ?? null));
-                $radix = array_key_exists(1, $arguments) ? (int) floor($this->toNumber($arguments[1])) : 10;
+                // Both rounded as $round rounds (half to even), as in jsonata-js.
+                $value = (int) round($this->toNumber($arguments[0] ?? null), 0, PHP_ROUND_HALF_EVEN);
+                $radix = array_key_exists(1, $arguments) ? (int) round($this->toNumber($arguments[1]), 0, PHP_ROUND_HALF_EVEN) : 10;
 
                 if ($radix < 2 || $radix > 36) {
                     throw new EvaluationException(
