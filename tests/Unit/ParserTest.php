@@ -62,9 +62,12 @@ describe('Parser', function () {
             $lexer->tokenize('files.byId["missing"].filename ?? "fallback" ?: "other"')
         );
 
-        expect($ast['type'])->toBe('binary');
-        expect($ast['operator'])->toBe('?:');
-        expect($ast['left']['operator'])->toBe('??');
+        // As jsonata-js parses them: conditions, with everything after the operator on the right.
+        expect($ast['type'])->toBe('conditional');
+        expect($ast['test']['callee']['name'])->toBe('$exists');
+        expect($ast['consequent']['type'])->toBe('property');
+        expect($ast['alternate']['type'])->toBe('conditional');
+        expect($ast['alternate']['test'])->toBe($ast['alternate']['consequent']);
     });
 
     it('parses chained calls and grouped assignment sequences', function () {
