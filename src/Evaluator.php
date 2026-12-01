@@ -569,8 +569,6 @@ class Evaluator
             '>' => $this->compareNumbers($left, $right, '>'),
             '>=' => $this->compareNumbers($left, $right, '>='),
             'in' => $this->inSequence($left, $right),
-            '??' => ! $this->isMissing($left) ? $left : $right,
-            '?:' => $this->isTruthy($left) ? $left : $right,
             '+' => $this->evaluateNumericBinary($left, $right, '+'),
             '-' => $this->evaluateNumericBinary($left, $right, '-'),
             '*' => $this->evaluateNumericBinary($left, $right, '*'),

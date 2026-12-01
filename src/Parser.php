@@ -90,7 +90,7 @@ class Parser
      */
     private function parseAssignment(TokenStream $stream): array
     {
-        $expression = $this->parseFallback($stream);
+        $expression = $this->parseOr($stream);
 
         if (! $stream->match('operator', ':=')) {
             return $expression;
@@ -100,33 +100,6 @@ class Parser
             'type' => 'assignment',
             'target' => $expression,
             'value' => $this->parseConditional($stream),
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function parseFallback(TokenStream $stream): array
-    {
-        $expression = $this->parseOr($stream);
-
-        if ($stream->match('operator', '?:')) {
-            $test = $expression;
-        } elseif ($stream->match('operator', '??')) {
-            $test = ['type' => 'call', 'callee' => ['type' => 'variable', 'name' => '$exists'], 'arguments' => [$expression]];
-        } else {
-            return $expression;
-        }
-
-        // As jsonata-js parses them: `a ?: b` is `a ? a : b` and `a ?? b` is `$exists(a) ? a : b`,
-        // so the right side is evaluated only when it's needed and is in a lambda's tail position;
-        // it takes everything after the operator (jsonata-js's `expression(0)`), so
-        // `a ?: b ?: c` is `a ?: (b ?: c)` and `1 ?: 0 ? 'yes' : 'no'` is 1.
-        return [
-            'type' => 'conditional',
-            'test' => $test,
-            'consequent' => $expression,
-            'alternate' => $this->parseConditional($stream),
         ];
     }
 
@@ -230,7 +203,25 @@ class Parser
             ];
         }
 
-        return $expression;
+        if ($stream->match('operator', '?:')) {
+            $test = $expression;
+        } elseif ($stream->match('operator', '??')) {
+            $test = ['type' => 'call', 'callee' => ['type' => 'variable', 'name' => '$exists'], 'arguments' => [$expression]];
+        } else {
+            return $expression;
+        }
+
+        // As jsonata-js parses them: `a ?: b` is `a ? a : b` and `a ?? b` is `$exists(a) ? a : b`,
+        // so the right side is evaluated only when it's needed and is in a lambda's tail position.
+        // They bind as tightly as `=` (jsonata-js's binding power 40), so `x and a ?: b` is
+        // `x and (a ?: b)`, and the right side takes everything after the operator (jsonata-js's
+        // `expression(0)`), so `a ?: b ?: c` is `a ?: (b ?: c)` and `1 ?: 0 ? 'yes' : 'no'` is 1.
+        return [
+            'type' => 'conditional',
+            'test' => $test,
+            'consequent' => $expression,
+            'alternate' => $this->parseConditional($stream),
+        ];
     }
 
     /**

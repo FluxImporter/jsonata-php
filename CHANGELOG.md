@@ -8,8 +8,9 @@ checked against `jsonata` 2.2.2, which the upstream fixture suite now runs again
 - **`?:` and `??` are conditions, as jsonata-js parses them** (`a ? a : b` and `$exists(a) ? a : b`). Their right side
   is evaluated only when it's needed (`1 ?: $pad('a', 100000000)` is 1; it used to evaluate the `$pad`), is in a
   lambda's tail position (`$n ?: $f($n)` ends where it used to recurse until D1011), and takes everything after the
-  operator, so `a ?: b ?: c` is `a ?: (b ?: c)` and `1 ?: 0 ? 'yes' : 'no'` is 1. The parser no longer produces a
-  `binary` node for either operator.
+  operator, so `a ?: b ?: c` is `a ?: (b ?: c)` and `1 ?: 0 ? 'yes' : 'no'` is 1. They bind as tightly as `=`
+  (jsonata-js's binding power 40), so `true and 0 ?: 'x'` is `true and (0 ?: 'x')`, which is true; it used to be
+  `(true and 0) ?: 'x'`. The parser no longer produces a `binary` node for either operator.
 
 ## 0.2.1
 

@@ -97,4 +97,20 @@ describe('?: and ??', function () {
         ["items.(tag ?: 'none')", ['value' => ['a', 'none', 'none']]],
         ['nope ?: nope2', ['undefined' => true]],
     ]);
+
+    // jsonata-js gives `?:` and `??` the binding power of `=` (40), above `and` (30) and `or` (25).
+    it('bind more tightly than and and or', function (string $expression, array $expected) {
+        expect(default_outcome($expression))->toBe($expected);
+    })->with([
+        ["true and 0 ?: 'x'", ['value' => true]],
+        ["false or 0 ?: 'x'", ['value' => true]],
+        ["true and nope ?? 'x'", ['value' => true]],
+        ["true and 0 ?: false or 'w'", ['value' => true]],
+        ["(true and 0) ?: 'x'", ['value' => 'x']],
+        ["1 = 2 ?: 'x'", ['value' => 'x']],
+        ["1 in [2] ?: 'r'", ['value' => 'r']],
+        ["1 ~> \$string ?: 'q'", ['value' => '1']],
+        ["'' & '' ?: 'c'", ['value' => 'c']],
+        ['0 ?: $x := 5', ['value' => 5]],
+    ]);
 });
