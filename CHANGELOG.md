@@ -3,6 +3,13 @@
 This fork of [jhumanj/jsonata-php](https://github.com/JhumanJ/jsonata-php) follows upstream v0.0.9. Each change is
 checked against `jsonata` 2.2.2, which the upstream fixture suite now runs against (it ran against 2.1.0).
 
+## Unreleased
+
+- **A single value is a one-item sequence for a selector list**, as in jsonata-js. `s[[0..9]]` and `s[[0..0]]` give
+  `s` when it's a string, number or object, so `a.b[[0..1]]` gives the one value when `a.b` isn't an array; they used
+  to give no result. When `x` is `null`, `x[0]` and `x[[0..9]]` give `null` (they gave no result), as `x[true]`
+  already did.
+
 ## 0.2.2
 
 - **`?:` and `??` are conditions, as jsonata-js parses them** (`a ? a : b` and `$exists(a) ? a : b`). Their right side

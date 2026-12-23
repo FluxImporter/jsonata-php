@@ -781,7 +781,7 @@ class Evaluator
 
     private function accessSubscript(mixed $target, mixed $index, bool $allowParentDistribution = true): mixed
     {
-        if ($this->isMissing($target) || $target === null) {
+        if ($this->isMissing($target)) {
             return $this->missingValue;
         }
 
@@ -814,6 +814,12 @@ class Evaluator
             return $resolvedIndex === 0 || $resolvedIndex === -1
                 ? $this->wrapTupleResult($target, [])
                 : $this->missingValue;
+        }
+
+        // jsonata-js filters a single value (null included) as a one-item sequence,
+        // so a selector list such as [[0..9]] keeps it when it selects index 0 or -1.
+        if (is_array($index) && array_is_list($index) && ! (is_array($target) && array_is_list($target))) {
+            $target = [$target];
         }
 
         if (is_array($index) && array_is_list($index) && is_array($target) && array_is_list($target)) {
